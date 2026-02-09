@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>A Quiet Valentine</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@300;500&family=Cinzel:wght@400&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg: #080808;
+            --text: #e0e0e0;
+            --accent: rgba(255, 255, 255, 0.2);
+            --glow: rgba(255, 255, 255, 0);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Cormorant Garamond', serif;
+            height: 100vh;
+            overflow: hidden;
+            transition: background 3s cubic-bezier(0.4, 0, 0.2, 1);
+            user-select: none;
+        }
+
+        /* --- BACKGROUND LAYERS --- */
+        #canvas-bg {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 1; pointer-events: none;
+        }
+
+        #overlay-fx {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 2; pointer-events: none;
+            background: radial-gradient(circle at center, transparent 30%, rgba(0,0,0,0.4) 100%);
+            box-shadow: inset 0 0 150px rgba(0,0,0,0.8);
+            transition: all 3s;
+        }
+
+        /* Ambient Dust Grain */
+        #noise {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 3; pointer-events: none; opacity: 0.12;
+            background: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+        }
+
+        /* --- CONTENT STAGE --- */
+        .main-container {
+            position: relative;
+            z-index: 10;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 40px;
+            text-align: center;
+        }
+
+        .scene-text {
+            max-width: 600px;
+            pointer-events: none;
+        }
+
+        .en {
+            font-size: 2rem;
+            line-height: 1.3;
+            margin-bottom: 20px;
+            opacity: 0;
+            filter: blur(10px);
+            transform: scale(0.95);
+            transition: all 1.8s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .kr {
+            font-family: 'Noto Serif KR', serif;
+            font-size: 1rem;
+            color: rgba(255,255,255,0.4);
+            letter-spacing: 0.05em;
+            opacity: 0;
+            transition: all 2s ease 0.5s;
+        }
+
+        .visible .en { opacity: 1; filter: blur(0); transform: scale(1); }
+        .visible .kr { opacity: 1; }
+
+        /* --- POLAROID IMAGES --- */
+        .polaroid {
+            position: absolute;
+            width: 280px;
+            padding: 12px 12px 40px 12px;
+            background: #fff;
+            box-shadow: 0 15px 50px rgba(0,0,0,0.7);
+            opacity: 0;
+            transform: translate(-50%, -40%) rotate(-5deg) scale(0.8);
+            transition: all 2.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+            z-index: 5;
+            pointer-events: none;
+        }
+        .polaroid img { width: 100%; filter: contrast(1.1) sepia(0.2); }
+        .polaroid.show { opacity: 1; transform: translate(-50%, -50%) rotate(0deg) scale(1); }
+
+        /* --- INTERACTIVE PROMPTS --- */
+        #ui-hint {
+            position: fixed; bottom: 8vh;
+            font-family: 'Cinzel', serif; font-size: 0.65rem;
+            letter-spacing: 0.4em; color: rgba(255,255,255,0.3);
+            z-index: 20; animation: breathe 4s infinite;
+        }
+        @keyframes breathe { 0%,100% { opacity: 0.2; transform: translateY(0); } 50% { opacity: 0.6; transform: translateY(-5px); } }
+
+        /* --- SPECIAL ACT MODES --- */
+        /* ACT V: Broken/Zombie */
+        body.broken-world #overlay-fx { background: radial-gradient(circle, rgba(20,25,30,0) 0%, rgba(0,0,0,0.9) 100%); }
+        body.broken-world .en { text-shadow: 2px 2px 0 rgba(255,0,0,0.2); }
+
+        /* ACT VI: Valentine */
+        body.valentine-bloom #overlay-fx { background: radial-gradient(circle, rgba(40,0,0,0.2) 0%, rgba(10,0,0,0.8) 100%); }
+        body.valentine-bloom .en { color: #ffe5e5; text-shadow: 0 0 20px rgba(255,100,100,0.3); }
+
+        /* Choice Buttons */
+        .choices { display: none; margin-top: 30px; gap: 15px; pointer-events: all; }
+        .choice-btn {
+            background: none; border: 1px solid rgba(255,255,255,0.2);
+            color: #aaa; padding: 10px 25px; font-family: inherit;
+            cursor: pointer; transition: 0.4s;
+        }
+        .choice-btn:hover { border-color: #fff; color: #fff; background: rgba(255,255,255,0.05); }
+
+        #curtain {
+            position: fixed; top:0; left:0; width:100%; height:100%;
+            background:#000; z-index:100; display:flex; justify-content:center; align-items:center;
+            transition: opacity 2s;
+        }
+    </style>
+</head>
+<body>
+
+    <audio id="music" loop><source src="music.mp3" type="audio/mpeg"></audio>
+
+    <div id="curtain">
+        <button onclick="start()" style="background:none; border:1px solid #333; color:#666; padding:12px 30px; cursor:pointer; letter-spacing:0.2em;">TAP TO ENTER</button>
+    </div>
+
+    <canvas id="canvas-bg"></canvas>
+    <div id="noise"></div>
+    <div id="overlay-fx"></div>
+
+    <div class="polaroid" id="img-her" style="left:50%; top:50%;"><img src="her.jpeg"></div>
+    <div class="polaroid" id="img-me" style="left:50%; top:50%;"><img src="me.jpeg"></div>
+
+    <div class="main-container">
+        <div class="scene-text" id="stage">
+            <p class="en" id="en-text"></p>
+            <p class="kr" id="kr-text"></p>
+            <div class="choices" id="choices">
+                <button class="choice-btn" onclick="next()">I understand</button>
+                <button class="choice-btn" onclick="next()">Tell me more</button>
+            </div>
+        </div>
+        <div id="ui-hint">TAP TO CONTINUE</div>
+    </div>
+
+    <script>
+        // --- DATA ---
+        const story = [
+            { act: 1, en: "In a world that feels a little broken,", kr: "조금은 망가진 것처럼 느껴지는 세상 속에서," },
+            { act: 1, en: "there are still moments worth holding.", kr: "그래도 붙잡고 싶은 순간들이 있어요." },
+            { act: 1, en: "I didn’t plan for this.", kr: "사실, 이건 계획된 일이 아니었어요." },
+            { act: 2, en: "Different places. Different nights.", kr: "서로 다른 장소. 서로 다른 밤.", img: 'her' },
+            { act: 2, en: "Sometimes it feels unreal.", kr: "가끔은 현실감이 없을 때도 있어요." },
+            { act: 2, en: "But somehow, it feels steady.", kr: "그런데도 이상하게 안정감이 있어요.", img: 'me' },
+            { act: 3, en: "If you’re still here, reading this slowly,", kr: "아직 여기 있다면, 이 글을 천천히 읽고 있다면," },
+            { act: 3, en: "honesty feels safer than silence.", kr: "침묵보다 솔직함이 더 안전하게 느껴져서요." },
+            { act: 4, en: "I started caring more than I expected.", kr: "예상보다 더 마음이 쓰이기 시작했고,", fx: 'heartbeat' },
+            { act: 4, en: "I’m falling for you.", kr: "나는 당신에게 점점 빠져들고 있어요.", highlight: true },
+            { act: 5, en: "Even in a broken world,", kr: "세상이 망가진다 해도,", fx: 'glitch' },
+            { act: 5, en: "love still finds its way.", kr: "사랑은 결국 길을 찾아요." },
+            { act: 6, en: "Happy Valentine’s Day, Sumi Lee.", kr: "발렌타인 데이 축하해요, 수미 리.", fx: 'valentine' },
+            { act: 6, en: "You matter to me.", kr: "당신은 나에게 정말 소중한 사람이에요." },
+            { act: 7, en: "Whenever you’re ready, I’ll be here.", kr: "당신이 준비됐을 때, 나는 여기 있을게요.", end: true }
+        ];
+
+        let current = 0;
+        let active = false;
+        const canvas = document.getElementById('canvas-bg');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        let pColor = 'rgba(255,255,255,0.15)';
+
+        // --- PARTICLE ENGINE ---
+        function initCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.size = Math.random() * 1.5 + 0.5;
+                this.vX = (Math.random() - 0.5) * 0.4;
+                this.vY = (Math.random() - 0.5) * 0.4;
+            }
+            update() {
+                this.x += this.vX; this.y += this.vY;
+                if(this.x > canvas.width) this.x = 0; if(this.x < 0) this.x = canvas.width;
+                if(this.y > canvas.height) this.y = 0; if(this.y < 0) this.y = canvas.height;
+            }
+            draw() {
+                ctx.fillStyle = pColor;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI*2);
+                ctx.fill();
+            }
+        }
+
+        function createParticles() {
+            for(let i=0; i<100; i++) particles.push(new Particle());
+        }
+
+        function loop() {
+            ctx.clearRect(0,0,canvas.width, canvas.height);
+            particles.forEach(p => { p.update(); p.draw(); });
+            requestAnimationFrame(loop);
+        }
+
+        // --- CORE LOGIC ---
+        function start() {
+            document.getElementById('curtain').style.opacity = 0;
+            setTimeout(() => document.getElementById('curtain').remove(), 2000);
+            document.getElementById('music').play();
+            active = true;
+            initCanvas();
+            createParticles();
+            loop();
+            render();
+        }
+
+        function render() {
+            const data = story[current];
+            const stage = document.getElementById('stage');
+            const hint = document.getElementById('ui-hint');
+            
+            stage.classList.remove('visible');
+            
+            setTimeout(() => {
+                document.getElementById('en-text').innerText = data.en;
+                document.getElementById('kr-text').innerText = data.kr;
+                
+                // Visual Modes
+                document.body.className = '';
+                pColor = 'rgba(255,255,255,0.15)';
+                
+                if(data.fx === 'glitch') {
+                    document.body.classList.add('broken-world');
+                    pColor = 'rgba(100,150,255,0.1)';
+                }
+                if(data.fx === 'valentine') {
+                    document.body.classList.add('valentine-bloom');
+                    pColor = 'rgba(255,100,100,0.2)';
+                }
+
+                // Images
+                document.querySelectorAll('.polaroid').forEach(p => p.classList.remove('show'));
+                if(data.img) document.getElementById(`img-${data.img}`).classList.add('show');
+
+                stage.classList.add('visible');
+                
+                if(data.end) {
+                    hint.style.display = 'none';
+                    document.getElementById('en-text').innerHTML += `<br><br><span style="font-size:0.8rem; opacity:0.6;">— Lara Setia Ageng S.S<br>Jakarta, February 2026</span>`;
+                }
+            }, 1000);
+        }
+
+        function next() {
+            if(!active || current >= story.length - 1) return;
+            current++;
+            render();
+        }
+
+        window.addEventListener('click', (e) => {
+            if(e.target.tagName !== 'BUTTON') next();
+        });
+
+        window.addEventListener('resize', initCanvas);
+    </script>
+</body>
+</html>
